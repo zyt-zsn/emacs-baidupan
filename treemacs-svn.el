@@ -1738,14 +1738,14 @@ maybe request body not standard 的错误。莫名其妙，干脆自己拼得了
 	(setq-local last-revision nil)
 	(erase-buffer)
 	(--map
-	 (let (
-		   (author (dom-text (dom-by-tag it 'author)))
-		   (date (format-time-string  "%Y/%m/%d %T" (encode-time(iso8601-parse (dom-text (dom-by-tag it 'date)))) "UTC-8"))
-		   (revision (dom-attr it 'revision))
-		   (messages
-			(string-split (dom-text (dom-by-tag it 'msg)) "[\n\r]+")
-			)
-		   )
+	 (when-let* (
+				 (author (and (dom-by-tag it 'author) (dom-text (dom-by-tag it 'author))))
+				 (date (and (dom-by-tag it 'date) (format-time-string  "%Y/%m/%d %T" (encode-time(iso8601-parse (dom-text (dom-by-tag it 'date)))) "UTC-8")))
+				 (revision (dom-attr it 'revision))
+				 (messages
+				  (string-split (dom-text (dom-by-tag it 'msg)) "[\n\r]+")
+				  )
+				 )
 	   (insert (propertize (concat "Revision:"  revision)
 						   'face 'svn-revision-face
 						   'help-echo "Click left mouse button or press Enter to show files changed in this revision"
