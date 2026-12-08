@@ -28,6 +28,8 @@
 (require 'url-http)
 (require 'dired-aux)
 (require 'dash)
+(require 'timeout)
+(require 'cursor-sensor)
 (require 'treemacs)
 (require 'ediff)
 ;; (require 'tramp)
@@ -1644,7 +1646,7 @@ maybe request body not standard 的错误。莫名其妙，干脆自己拼得了
   ;; 	  )
   ;; 	)
   )
-(defun zyt/svn-server--show-log-path(logentry url@revision)
+(defun zyt/svn-server--show-log-path(logentry url@revision &optional without-switch-buffer)
   ;; [[**  (bookmark--jump-via "("log entry dom" (filename . "~/org-roam-files/20250630103107-tramp_svn_extension.org") (front-context-string . "\n	<?xml version=") (rear-context-string . "\n	#+begin_src sh") (position . 17711) (last-modified 26735 24913 823929 0) (defaults "20250630103107-tramp_svn_extension.org"))" 'switch-to-buffer-other-window)  **]]
   (let (
 		(path source-path)
@@ -1728,14 +1730,20 @@ maybe request body not standard 的错误。莫名其妙，干脆自己拼得了
 	  ;; (setq buffer-read-only t)
 	  ;; (setq major-mode 'zyt/svn--log-paths-mode)
 	  ))
-  (pop-to-buffer zyt/svn-log-paths-buffer)
+  (if without-switch-buffer
+	  (display-buffer zyt/svn-log-paths-buffer)
+	(pop-to-buffer zyt/svn-log-paths-buffer)
+	)
   )
+(timeout-debounce 'zyt/svn-server--show-log-path 0.2)
 (defun zyt/svn-server-refresh-log(url)
   ;; [[**  (bookmark--jump-via "("log entry dom" (filename . "~/org-roam-files/20250630103107-tramp_svn_extension.org") (front-context-string . "\n	<?xml version=") (rear-context-string . "\n	#+begin_src sh") (position . 17711) (last-modified 26735 24913 823929 0) (defaults "20250630103107-tramp_svn_extension.org"))" 'switch-to-buffer-other-window)  **]]
   (with-current-buffer zyt/svn-log-message-buffer
 	(message "zyt/svn-server-refresh-log %d" (line-number-at-pos))
 	(setq buffer-read-only nil)
 	(setq-local last-revision nil)
+	(setq-local cursor-sensor-inhibit nil)
+	(cursor-sensor-mode)
 	(erase-buffer)
 	(--map
 	 (when-let* (
@@ -1749,6 +1757,12 @@ maybe request body not standard 的错误。莫名其妙，干脆自己拼得了
 	   (insert (propertize (concat "Revision:"  revision)
 						   'face 'svn-revision-face
 						   'help-echo "Click left mouse button or press Enter to show files changed in this revision"
+						   'cursor-sensor-functions (list (lambda(window prev_pos movement)
+												   (interactive)
+												   (if (eq movement 'entered)
+													   (zyt/svn-server--show-log-path it (concat url "@" revision) 'without-switch-buffer)
+													   )
+												   ))
 						   'keymap (let (
 										 (map (make-sparse-keymap))
 										 (action (lambda()
